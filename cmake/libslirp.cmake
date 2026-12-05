@@ -17,6 +17,11 @@ target_include_directories(slirp SYSTEM PUBLIC
     "${CMAKE_SOURCE_DIR}/src/glib-stub"
 )
 
+if (NINTENDO_SWITCH2)
+    # libounce has no if_nametoindex (slirp only uses it for IPv6 scope ids)
+    target_compile_options(slirp PRIVATE -include "${CMAKE_SOURCE_DIR}/src/switch2/if_nametoindex.h")
+endif ()
+
 check_type_size("void*" SIZEOF_VOID_P BUILTIN_TYPES_ONLY)
 if (SIZEOF_VOID_P)
     target_compile_definitions(slirp PRIVATE GLIB_SIZEOF_VOID_P=${SIZEOF_VOID_P})

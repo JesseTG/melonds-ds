@@ -263,7 +263,12 @@ endif ()
 set_target_properties(melondsds_libretro PROPERTIES PREFIX "")
 
 # Some platforms or compilers don't use the expected suffixes for shared libraries
-if (APPLE)
+if (NINTENDO_SWITCH2)
+    # Switch 2 (libounce): an ELF shared object, made into an NRO by elf2nro
+    set_target_properties(melondsds_libretro PROPERTIES SUFFIX "${LIBRETRO_SUFFIX}.elf" NO_SONAME TRUE)
+    # libounce loads a core only if its DT_SONAME is the NRO's file name
+    target_link_options(melondsds_libretro PRIVATE "-Wl,-soname,melondsds_libretro${LIBRETRO_SUFFIX}.nro")
+elseif (APPLE)
     set_target_properties(melondsds_libretro PROPERTIES SUFFIX ".dylib")
 elseif(ANDROID)
     set_target_properties(melondsds_libretro PROPERTIES SUFFIX "_android.so")
