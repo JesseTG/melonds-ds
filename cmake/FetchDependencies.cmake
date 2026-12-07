@@ -24,6 +24,7 @@ macro(define_git_dependency_vars name default_url default_tag)
 endmacro()
 
 function(fetch_dependency name default_url default_tag)
+    # anything after the tag goes to FetchContent_Declare (PATCH_COMMAND ...)
     define_git_dependency_vars(${name} ${default_url} ${default_tag})
 
     if (FETCHCONTENT_SOURCE_DIR_${VAR_NAME})
@@ -36,12 +37,22 @@ function(fetch_dependency name default_url default_tag)
         ${name}
         GIT_REPOSITORY "${${VAR_NAME}_REPOSITORY_URL}"
         GIT_TAG "${${VAR_NAME}_REPOSITORY_TAG}"
+        ${ARGN}
     )
 
     FetchContent_GetProperties(${name})
 endfunction()
 
-fetch_dependency(melonDS "https://github.com/JesseTG/melonDS" "jtg/fix-uninitialized-opengl")
+if (NINTENDO_SWITCH2 AND ENABLE_JIT)
+    # Switch 2 (libounce): the JIT's code memory comes from jitCreate, and
+    # there is no fast memory (src/switch2/melonDS-jit.patch)
+    find_package(Git REQUIRED)
+    fetch_dependency(melonDS "https://github.com/JesseTG/melonDS" "jtg/fix-uninitialized-opengl"
+        PATCH_COMMAND "${GIT_EXECUTABLE}" apply --whitespace=nowarn "${CMAKE_CURRENT_SOURCE_DIR}/src/switch2/melonDS-jit.patch"
+        UPDATE_DISCONNECTED TRUE)
+else ()
+    fetch_dependency(melonDS "https://github.com/JesseTG/melonDS" "jtg/fix-uninitialized-opengl")
+endif ()
 fetch_dependency(libretro-common "https://github.com/libretro/libretro-common" "fa8a1b5")
 fetch_dependency("embed-binaries" "https://github.com/andoalon/embed-binaries" "078b62b")
 fetch_dependency(glm "https://github.com/g-truc/glm" "6f14f47")
@@ -86,6 +97,12 @@ if (${CMAKE_MAJOR_VERSION} VERSION_GREATER_EQUAL 4)
     set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
 endif ()
 FetchContent_MakeAvailable(melonDS libretro-common embed-binaries glm zlib libslirp pntr fmt yamc span-lite date)
+
+if (NINTENDO_SWITCH2)
+    # what the patch keys on; PUBLIC, since melonDS's headers lay out
+    # ARMJIT_Memory by it and the core includes them too
+    target_compile_definitions(core PUBLIC __SWITCH2__)
+endif ()
 
 if (TRACY_ENABLE)
     set(BUILD_SHARED_LIBS OFF)

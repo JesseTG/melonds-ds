@@ -1,0 +1,458 @@
+diff --git a/src/ARMJIT_A64/ARMJIT_Compiler.cpp b/src/ARMJIT_A64/ARMJIT_Compiler.cpp
+index ca0ea12..f339643 100644
+--- a/src/ARMJIT_A64/ARMJIT_Compiler.cpp
++++ b/src/ARMJIT_A64/ARMJIT_Compiler.cpp
+@@ -23,6 +23,9 @@
+ #include "../ARMJIT.h"
+ #include "../NDS.h"
+ #include "../ARMJIT_Global.h"
++#if defined(__SWITCH2__)
++#include <kaihen.h>
++#endif
+ 
+ #include <stdlib.h>
+ 
+@@ -206,9 +209,56 @@ void Compiler::PopRegs(bool saveHiRegs, bool saveRegsToBeChanged)
+     }
+ }
+ 
++#if defined(__SWITCH2__)
++// what the emitter's FlushIcacheSection publishes code through
++static Jit* Switch2CurrentJit;
++
++void Switch2FlushJit(u8* start, u8* end)
++{
++    if (!Switch2CurrentJit)
++        return;
++    Jit& jit = *Switch2CurrentJit;
++    size_t size = end - start;
++    size_t offset = start - (u8*)jit.rx_addr;
++    void* written = (u8*)jit.rw_addr + offset;
++    if (jit.type == JitType_CodeMemory)
++        armDCacheFlush(written, size);
++    else
++    {
++        Result rc = kaihenPublishJitAlias(&jit, offset, written, size);
++        if (R_FAILED(rc))
++        {
++            // what would run next is not the code that was translated
++            Log(LogLevel::Error, "[JIT] publishing code failed: %08X\n", (unsigned)rc);
++            abort();
++        }
++    }
++    armICacheInvalidate(start, size);
++}
++#endif
++
+ Compiler::Compiler(melonDS::NDS& nds) : Arm64Gen::ARM64XEmitter(), NDS(nds)
+ {
+-#ifdef __SWITCH__
++#if defined(__SWITCH2__)
++    ARMJIT_Global::Init();
++    // code is written at the Jit's rw view and runs at its rx view
++    if (ARMJIT_Global::Switch2JitAvailable()
++        && R_SUCCEEDED(jitCreate(&Switch2Jit, ARMJIT_Global::CodeMemorySliceSize)))
++    {
++        Switch2JitOpen = true;
++        Switch2CurrentJit = &Switch2Jit;
++        CodeMemBase = nullptr;
++        SetCodeBase((u8*)Switch2Jit.rw_addr, (u8*)Switch2Jit.rx_addr);
++    }
++    else
++    {
++        // the frontend does not turn the JIT on then; the trampolines below
++        // are still generated, into memory that never runs
++        CodeMemBase = malloc(ARMJIT_Global::CodeMemorySliceSize);
++        SetCodeBase((u8*)CodeMemBase, (u8*)CodeMemBase);
++    }
++    JitMemMainSize = ARMJIT_Global::CodeMemorySliceSize;
++#elif defined(__SWITCH__)
+     JitRWBase = aligned_alloc(0x1000, JitMemSize);
+ 
+     JitRXStart = (u8*)&__start__ - JitMemSize - 0x1000;
+@@ -452,7 +502,18 @@ Compiler::Compiler(melonDS::NDS& nds) : Arm64Gen::ARM64XEmitter(), NDS(nds)
+ 
+ Compiler::~Compiler()
+ {
+-#ifdef __SWITCH__
++#if defined(__SWITCH2__)
++    if (Switch2JitOpen)
++    {
++        if (Switch2CurrentJit == &Switch2Jit)
++            Switch2CurrentJit = nullptr;
++        jitClose(&Switch2Jit);
++    }
++    else
++        free(CodeMemBase);
++    ARMJIT_Global::DeInit();
++    return;
++#elif defined(__SWITCH__)
+     if (JitRWStart != NULL)
+     {
+         bool succeded = R_SUCCEEDED(svcUnmapProcessMemory(JitRWStart, envGetOwnProcessHandle(), (u64)JitRXStart, JitMemSize));
+diff --git a/src/ARMJIT_A64/ARMJIT_Compiler.h b/src/ARMJIT_A64/ARMJIT_Compiler.h
+index 5a79d8b..9b6183f 100644
+--- a/src/ARMJIT_A64/ARMJIT_Compiler.h
++++ b/src/ARMJIT_A64/ARMJIT_Compiler.h
+@@ -21,6 +21,9 @@
+ 
+ #if defined(JIT_ENABLED) && defined(__aarch64__)
+ 
++#if defined(__SWITCH2__)
++#include <switch.h>
++#endif
+ #include "../ARM.h"
+ 
+ #include "../dolphin/Arm64Emitter.h"
+@@ -270,7 +273,12 @@ public:
+ 
+     bool IrregularCycles = false;
+ 
+-#ifdef __SWITCH__
++#if defined(__SWITCH2__)
++    // the jitCreate code memory; Switch2JitOpen false: the code is written
++    // into CodeMemBase and never runs (no JIT memory, see Switch2JitAvailable)
++    Jit Switch2Jit;
++    bool Switch2JitOpen = false;
++#elif defined(__SWITCH__)
+     void* JitRWBase;
+     void* JitRWStart;
+     void* JitRXStart;
+diff --git a/src/ARMJIT_Global.cpp b/src/ARMJIT_Global.cpp
+index e4aa42f..a8a9db0 100644
+--- a/src/ARMJIT_Global.cpp
++++ b/src/ARMJIT_Global.cpp
+@@ -1,7 +1,9 @@
+ #include "ARMJIT_Global.h"
+ #include "ARMJIT_Memory.h"
+ 
+-#ifdef _WIN32
++#if defined(__SWITCH2__)
++#include <switch.h>
++#elif defined(_WIN32)
+ #include <windows.h>
+ #else
+ #include <sys/mman.h>
+@@ -25,7 +27,7 @@ std::mutex globalMutex;
+ #define APPLE_AARCH64
+ #endif
+ 
+-#if !defined(APPLE_AARCH64) && !defined(__NetBSD__) && !defined(__OpenBSD__)
++#if !defined(APPLE_AARCH64) && !defined(__NetBSD__) && !defined(__OpenBSD__) && !defined(__SWITCH2__)
+ static constexpr size_t NumCodeMemSlices = 4;
+ static constexpr size_t CodeMemoryAlignedSize = NumCodeMemSlices * CodeMemorySliceSize;
+ 
+@@ -46,7 +48,7 @@ void* AllocateCodeMem()
+ {
+     std::lock_guard guard(globalMutex);
+ 
+-#if !defined(APPLE_AARCH64) && !defined(__NetBSD__) && !defined(__OpenBSD__)
++#if !defined(APPLE_AARCH64) && !defined(__NetBSD__) && !defined(__OpenBSD__) && !defined(__SWITCH2__)
+     if (AvailableCodeMemSlices)
+     {
+         int slice = __builtin_ctz(AvailableCodeMemSlices);
+@@ -57,7 +59,10 @@ void* AllocateCodeMem()
+ #endif
+ 
+     // allocate
+-#ifdef _WIN32
++#if defined(__SWITCH2__)
++    // the compiler takes its code memory from jitCreate
++    return nullptr;
++#elif defined(_WIN32)
+     return VirtualAlloc(nullptr, CodeMemorySliceSize, MEM_RESERVE|MEM_COMMIT, PAGE_EXECUTE_READWRITE);
+ #elif defined(APPLE_AARCH64)
+     return mmap(NULL, CodeMemorySliceSize, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANONYMOUS | MAP_JIT,-1, 0);
+@@ -73,7 +78,7 @@ void FreeCodeMem(void* codeMem)
+ {
+     std::lock_guard guard(globalMutex);
+ 
+-#if !defined(APPLE_AARCH64) && !defined(__NetBSD__) && !defined(__OpenBSD__)
++#if !defined(APPLE_AARCH64) && !defined(__NetBSD__) && !defined(__OpenBSD__) && !defined(__SWITCH2__)
+     for (int i = 0; i < NumCodeMemSlices; i++)
+     {
+         if (codeMem == &GetAlignedCodeMemoryStart()[CodeMemorySliceSize * i])
+@@ -85,13 +90,41 @@ void FreeCodeMem(void* codeMem)
+     }
+ #endif
+ 
+-#ifdef _WIN32
++#if defined(__SWITCH2__)
++    (void)codeMem;
++#elif defined(_WIN32)
+     VirtualFree(codeMem, CodeMemorySliceSize, MEM_RELEASE|MEM_DECOMMIT);
+ #else
+     munmap(codeMem, CodeMemorySliceSize);
+ #endif
+ }
+ 
++#if defined(__SWITCH2__)
++bool Switch2JitAvailable()
++{
++    static int available = -1;
++    std::lock_guard guard(globalMutex);
++    if (available < 0)
++    {
++        Jit jit;
++        available = 0;
++        Result rc = jitCreate(&jit, CodeMemorySliceSize);
++        if (R_FAILED(rc))
++            printf("[JIT] jitCreate failed: %08X\n", (unsigned)rc);
++        else
++        {
++            // blocks are written while others run, which the kind of JIT
++            // that unmaps the code while it is written does not allow
++            available = jit.type == JitType_CodeMemory || jit.rw_addr != jit.src_addr;
++            if (!available)
++                printf("[JIT] no separate writable view of the code\n");
++            jitClose(&jit);
++        }
++    }
++    return available > 0;
++}
++#endif
++
+ void Init()
+ {
+     std::lock_guard guard(globalMutex);
+@@ -102,7 +135,7 @@ void Init()
+         #ifdef _WIN32
+             DWORD dummy;
+             VirtualProtect(GetAlignedCodeMemoryStart(), CodeMemoryAlignedSize, PAGE_EXECUTE_READWRITE, &dummy);
+-        #elif defined(APPLE_AARCH64) || defined(__NetBSD__) || defined(__OpenBSD__)
++        #elif defined(APPLE_AARCH64) || defined(__NetBSD__) || defined(__OpenBSD__) || defined(__SWITCH2__)
+             // Apple aarch64 always uses dynamic allocation
+         #else
+             mprotect(GetAlignedCodeMemoryStart(), CodeMemoryAlignedSize, PROT_EXEC | PROT_READ | PROT_WRITE);
+diff --git a/src/ARMJIT_Global.h b/src/ARMJIT_Global.h
+index 6cc06b2..eb3cc42 100644
+--- a/src/ARMJIT_Global.h
++++ b/src/ARMJIT_Global.h
+@@ -35,6 +35,11 @@ void Init();
+ void DeInit();
+ 
+ void* AllocateCodeMem();
++#if defined(__SWITCH2__)
++// Switch 2 (libounce): whether the process may create JIT code memory
++// (jitCreate), with a writable view apart from the one that runs
++bool Switch2JitAvailable();
++#endif
+ void FreeCodeMem(void* codeMem);
+ 
+ }
+diff --git a/src/ARMJIT_Memory.cpp b/src/ARMJIT_Memory.cpp
+index c64bad1..82052e4 100644
+--- a/src/ARMJIT_Memory.cpp
++++ b/src/ARMJIT_Memory.cpp
+@@ -16,7 +16,9 @@
+     with melonDS. If not, see http://www.gnu.org/licenses/.
+ */
+ 
+-#if defined(__SWITCH__)
++#if defined(__SWITCH2__)
++#include <cstdlib>
++#elif defined(__SWITCH__)
+ #include <switch.h>
+ #elif defined(_WIN32)
+ #include <windows.h>
+@@ -115,7 +117,9 @@ using Platform::LogLevel;
+ #define ASHMEM_DEVICE "/dev/ashmem"
+ #endif
+ 
+-#if defined(__SWITCH__)
++#if defined(__SWITCH2__)
++// Switch 2 (libounce): no fast memory, so no fault handler
++#elif defined(__SWITCH__)
+ // with LTO the symbols seem to be not properly overriden
+ // if they're somewhere else
+ 
+@@ -288,7 +292,10 @@ bool ARMJIT_Memory::MapIntoRange(u32 addr, u32 num, u32 offset, u32 size) noexce
+     CHECK_ALIGNED(size);
+ 
+     u8* dst = (u8*)(num == 0 ? FastMem9Start : FastMem7Start) + addr;
+-#ifdef __SWITCH__
++#if defined(__SWITCH2__)
++    (void)dst;
++    return false;
++#elif defined(__SWITCH__)
+     Result r = (svcMapProcessMemory(dst, envGetOwnProcessHandle(),
+         (u64)(MemoryBaseCodeMem + offset), size));
+     return R_SUCCEEDED(r);
+@@ -346,7 +353,10 @@ bool ARMJIT_Memory::UnmapFromRange(u32 addr, u32 num, u32 offset, u32 size) noex
+     CHECK_ALIGNED(size);
+ 
+     u8* dst = (u8*)(num == 0 ? FastMem9Start : FastMem7Start) + addr;
+-#ifdef __SWITCH__
++#if defined(__SWITCH2__)
++    (void)dst;
++    return false;
++#elif defined(__SWITCH__)
+     Result r = svcUnmapProcessMemory(dst, envGetOwnProcessHandle(),
+         (u64)(MemoryBaseCodeMem + offset), size);
+     return R_SUCCEEDED(r);
+@@ -397,7 +407,7 @@ bool ARMJIT_Memory::UnmapFromRange(u32 addr, u32 num, u32 offset, u32 size) noex
+ #endif
+ }
+ 
+-#ifndef __SWITCH__
++#if !defined(__SWITCH__) && !defined(__SWITCH2__)
+ void ARMJIT_Memory::SetCodeProtectionRange(u32 addr, u32 size, u32 num, int protection) noexcept
+ {
+     CHECK_ALIGNED(addr);
+@@ -457,7 +467,7 @@ void ARMJIT_Memory::Mapping::Unmap(int region, melonDS::NDS& nds) noexcept
+                 offset += PageSize;
+             }
+ 
+-#ifdef __SWITCH__
++#if defined(__SWITCH__) && !defined(__SWITCH2__)
+             if (status == memstate_MappedRW)
+             {
+                 u32 segmentSize = offset - segmentOffset;
+@@ -469,7 +479,7 @@ void ARMJIT_Memory::Mapping::Unmap(int region, melonDS::NDS& nds) noexcept
+         }
+     }
+ 
+-#ifndef __SWITCH__
++#if !defined(__SWITCH__) && !defined(__SWITCH2__)
+     u32 dtcmEnd = dtcmStart + dtcmSize;
+     if (Num == 0
+         && dtcmEnd >= Addr
+@@ -520,7 +530,7 @@ void ARMJIT_Memory::SetCodeProtection(int region, u32 offset, bool protect) noex
+         assert(states[effectiveAddr >> PageShift] == (protect ? memstate_MappedRW : memstate_MappedProtected));
+         states[effectiveAddr >> PageShift] = protect ? memstate_MappedProtected : memstate_MappedRW;
+ 
+-#if defined(__SWITCH__)
++#if defined(__SWITCH__) || defined(__SWITCH2__)
+         bool success;
+         if (protect)
+             success = UnmapFromRange(effectiveAddr, mapping.Num, OffsetsPerRegion[region] + offset, 0x1000);
+@@ -652,7 +662,7 @@ bool ARMJIT_Memory::MapAtAddress(u32 addr) noexcept
+     u32 dtcmStart = NDS.ARM9.DTCMBase;
+     u32 dtcmSize = ~NDS.ARM9.DTCMMask + 1;
+     u32 dtcmEnd = dtcmStart + dtcmSize;
+-#ifndef __SWITCH__
++#if !defined(__SWITCH__) && !defined(__SWITCH2__)
+     if (num == 0
+         && dtcmEnd >= mirrorStart
+         && dtcmStart < mirrorStart + mirrorSize)
+@@ -713,7 +723,7 @@ bool ARMJIT_Memory::MapAtAddress(u32 addr) noexcept
+ 
+             u32 sectionSize = offset - sectionOffset;
+ 
+-#if defined(__SWITCH__)
++#if defined(__SWITCH__) || defined(__SWITCH2__)
+             if (!hasCode)
+             {
+                 //printf("trying to map %x (size: %x) from %x\n", mirrorStart + sectionOffset, sectionSize, sectionOffset + memoryOffset + OffsetsPerRegion[region]);
+@@ -743,7 +753,7 @@ u32 ARMJIT_Memory::PageShift = 0;
+ 
+ bool ARMJIT_Memory::IsFastMemSupported()
+ {
+-#if defined(__APPLE__) || defined(__OpenBSD__)
++#if defined(__APPLE__) || defined(__OpenBSD__) || defined(__SWITCH2__)
+     return false;
+ #else
+     static bool initialised = false;
+@@ -769,7 +779,8 @@ bool ARMJIT_Memory::IsFastMemSupported()
+ 
+ void ARMJIT_Memory::RegisterFaultHandler()
+ {
+-#ifdef _WIN32
++#if defined(__SWITCH2__)
++#elif defined(_WIN32)
+     ExceptionHandlerHandle = AddVectoredExceptionHandler(1, ExceptionHandler);
+ 
+     KernelBaseDll = LoadLibrary("KernelBase.dll");
+@@ -798,7 +809,8 @@ void ARMJIT_Memory::RegisterFaultHandler()
+ 
+ void ARMJIT_Memory::UnregisterFaultHandler()
+ {
+-#ifdef _WIN32
++#if defined(__SWITCH2__)
++#elif defined(_WIN32)
+     if (ExceptionHandlerHandle)
+     {
+         RemoveVectoredExceptionHandler(ExceptionHandlerHandle);
+@@ -844,7 +856,10 @@ bool ARMJIT_Memory::FaultHandler(FaultDescription& faultDesc, melonDS::NDS& nds)
+ ARMJIT_Memory::ARMJIT_Memory(melonDS::NDS& nds) : NDS(nds)
+ {
+     ARMJIT_Global::Init();
+-#if defined(__SWITCH__)
++#if defined(__SWITCH2__)
++    // plain memory: without fast memory nothing is mapped onto it
++    MemoryBase = (u8*)aligned_alloc(0x1000, MemoryTotalSize);
++#elif defined(__SWITCH__)
+     MemoryBase = (u8*)aligned_alloc(0x1000, MemoryTotalSize);
+     virtmemLock();
+     MemoryBaseCodeMem = (u8*)virtmemFindCodeMemory(MemoryTotalSize, 0x1000);
+@@ -929,7 +944,12 @@ ARMJIT_Memory::ARMJIT_Memory(melonDS::NDS& nds) : NDS(nds)
+ 
+ ARMJIT_Memory::~ARMJIT_Memory() noexcept
+ {
+-#if defined(__SWITCH__)
++#if defined(__SWITCH2__)
++    free(MemoryBase);
++    MemoryBase = nullptr;
++    FastMem9Start = nullptr;
++    FastMem7Start = nullptr;
++#elif defined(__SWITCH__)
+     virtmemLock();
+     if (FastMem9Reservation)
+         virtmemRemoveReservation(FastMem9Reservation);
+diff --git a/src/ARMJIT_Memory.h b/src/ARMJIT_Memory.h
+index 4bf660e..76c00c0 100644
+--- a/src/ARMJIT_Memory.h
++++ b/src/ARMJIT_Memory.h
+@@ -26,7 +26,9 @@
+ #  include <mutex>
+ #  include "TinyVector.h"
+ #  include "ARM.h"
+-#  if defined(__SWITCH__)
++#  if defined(__SWITCH2__)
++     // no fast memory: no mappings, no fault handler
++#  elif defined(__SWITCH__)
+ #    include <switch.h>
+ #  elif defined(_WIN32)
+ #    include <vector>
+@@ -172,7 +174,8 @@ private:
+     void* FastMem7Start;
+     u8* MemoryBase = nullptr;
+ 
+-#if defined(__SWITCH__)
++#if defined(__SWITCH2__)
++#elif defined(__SWITCH__)
+     VirtmemReservation* FastMem9Reservation, *FastMem7Reservation;
+     u8* MemoryBaseCodeMem;
+ #elif defined(_WIN32)
+diff --git a/src/dolphin/Arm64Emitter.cpp b/src/dolphin/Arm64Emitter.cpp
+index c42d4d4..cdca754 100644
+--- a/src/dolphin/Arm64Emitter.cpp
++++ b/src/dolphin/Arm64Emitter.cpp
+@@ -388,12 +388,26 @@ void ARM64XEmitter::FlushIcache()
+   m_lastCacheFlushEnd = m_code;
+ }
+ 
++#if defined(__SWITCH2__)
++}  // namespace Arm64Gen
++namespace melonDS
++{
++void Switch2FlushJit(u8* start, u8* end);  // ARMJIT_A64/ARMJIT_Compiler.cpp
++}
++namespace Arm64Gen
++{
++using melonDS::Switch2FlushJit;
++#endif
++
+ void ARM64XEmitter::FlushIcacheSection(u8* start, u8* end)
+ {
+   if (start == end)
+     return;
+ 
+-#if defined(__APPLE__)
++#if defined(__SWITCH2__)
++  // the code was written at the JIT memory's writable view: publish it
++  Switch2FlushJit(start, end);
++#elif defined(__APPLE__)
+   // Header file says this is equivalent to: sys_icache_invalidate(start, end - start);
+   sys_cache_control(kCacheFunctionPrepareForExecution, start, end - start);
+ #elif defined(_WIN32)

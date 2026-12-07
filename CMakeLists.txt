@@ -47,8 +47,8 @@ message(STATUS "GIT_BRANCH: ${GIT_BRANCH}")
 
 option(TRACY_ENABLE "Build with Tracy support." OFF)
 
-if (IOS OR NINTENDO_SWITCH2)
-    message(STATUS "JIT is disabled by default in iOS and Switch 2 builds.")
+if (IOS)
+    message(STATUS "JIT is disabled by default in iOS builds.")
     set(DEFAULT_ENABLE_JIT OFF)
 else()
     set(DEFAULT_ENABLE_JIT ON)
