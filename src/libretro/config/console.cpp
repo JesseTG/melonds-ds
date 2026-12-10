@@ -691,6 +691,13 @@ static unique_ptr<melonDS::NDSCart::CartCommon> MelonDsDs::LoadNdsCart(const Cor
         throw invalid_rom_exception("ROM isn't valid, did you select the right file?");
     }
 
+    if (header.IsHomebrew() && config.DldiEnable()) {
+        auto dir = retro::get_save_subdirectory();
+        if (!dir || !path_mkdir(dir->data())) {
+            throw emulator_exception("Failed to create homebrew SD card directory");
+        }
+    }
+
     melonDS::NDSCart::NDSCartArgs sdargs = {
         .SDCard = config.DldiSdCardArgs(),
         .SRAM = nullptr, // SRAM is loaded separately by retro_get_memory
@@ -1548,6 +1555,11 @@ static void MelonDsDs::CustomizeNAND(const CoreConfig& config, NANDMount& mount,
 static optional<melonDS::FATStorage> MelonDsDs::LoadDSiSDCardImage(const CoreConfig& config) noexcept {
     ZoneScopedN(TracyFunction);
     if (!config.DsiSdEnable()) return nullopt;
+    auto dir = retro::get_save_subdirectory();
+    if (!dir || !path_mkdir(dir->data())) {
+        retro::error("Failed to create DSi SD card directory");
+        return nullopt;
+    }
 
     return melonDS::FATStorage(
         string(config.DsiSdImagePath()),

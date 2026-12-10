@@ -106,7 +106,7 @@ void MelonDsDs::CoreState::InitNdsSave(const NdsCart &nds_cart) {
         // Homebrew is a special case, as it uses an SD card rather than SRAM.
         // No need to explicitly load or save homebrew SD card images;
         // the CartHomebrew class does that.
-        if (Config.DldiFolderSync()) {
+        if (Config.DldiEnable() && Config.DldiFolderSync()) {
             // If we're syncing the homebrew SD card image to the host filesystem...
             if (!path_mkdir(Config.DldiFolderPath().data())) {
                 // Create the directory. If that fails...
