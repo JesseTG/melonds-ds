@@ -1005,6 +1005,7 @@ bool MelonDsDs::RegisterCoreOptions(CoreConfig& config) noexcept {
         memset(headerBytes, 0, sizeof(headerBytes));
         array paths = {*sysdir, *subdir};
         for (const string_view& path: paths) {
+            if (!path_is_valid(path.data())) continue;
             ZoneScopedN("MelonDsDs::config::set_core_options::find_system_files::paths");
             for (const retro::dirent& d : retro::readdir(string(path), true)) {
                 ZoneScopedN("MelonDsDs::config::set_core_options::find_system_files::paths::dirent");
