@@ -249,6 +249,48 @@ jobs:
       runs-on: ubuntu-latest
       # Disabled OpenGL on Android due to https://github.com/JesseTG/melonds-ds/issues/23
 
+  switch2:
+    name: Nintendo Switch 2
+    # Built in the libretro buildbot's own libounce image, as its GitLab job
+    # (libounce-cmake.yml) does, so that a change that breaks it shows here
+    # first. No test suite: the core is an NRO that runs only on the console.
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        config: [ Debug, Release, RelWithDebInfo ]
+    steps:
+      - name: Check Out Source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build
+        env:
+          CMAKE_CONFIG: "${{ matrix.config }}"
+        run: |
+          docker run --rm --user root -e CMAKE_CONFIG -v "$PWD":/src -w /src \
+            reallibretroretroarch/libretro-build-libounce-devkitpro bash -ec '
+              git config --global --add safe.directory "*"
+              source "$DEVKITPRO/switch2vars.sh"
+              cmake -S . -B build -G Ninja \
+                -DCMAKE_TOOLCHAIN_FILE="$DEVKITPRO/libounce/cmake/Switch2.cmake" \
+                -DOUNCE_SHARED=ON -DSWITCH2=ON -DLIBRETRO_SUFFIX=_libounce \
+                -DCMAKE_BUILD_TYPE="$CMAKE_CONFIG"
+              cmake --build build --target melondsds_libretro
+              elf=$(find build -name melondsds_libretro_libounce.elf | head -n1)
+              mkdir -p dist/cores
+              "$DEVKITPRO/tools/bin/elf2nro" "$elf" dist/cores/melondsds_libretro_libounce.nro
+              cp -f build/melondsds_libretro.info dist/cores/melondsds_libretro_libounce.info
+              cp -f build/melondsds-LICENSE.txt dist/cores/
+              chown -R '"$(id -u):$(id -g)"' build dist'
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: "melondsds_libretro-switch2-${{ matrix.config }}"
+          if-no-files-found: error
+          path: dist
+
   ios:
     name: iOS
     uses: ./.github/workflows/pipeline.yaml
