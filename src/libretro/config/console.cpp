@@ -25,9 +25,6 @@
 #include <FreeBIOS.h>
 #include <NDS.h>
 #include <DSi.h>
-#if defined(__SWITCH2__) && defined(JIT_ENABLED)
-#include <ARMJIT_Global.h>
-#endif
 
 #include <encodings/utf.h>
 #include <file/file_path.h>
@@ -652,12 +649,7 @@ static void MelonDsDs::ApplyCommonArgs(const CoreConfig& config, melonDS::NDSArg
     // so it has to match the sample rate we report in retro_get_system_av_info.
     args.OutputSampleRate = MelonDsDs::SAMPLE_RATE;
 #ifdef JIT_ENABLED
-    // Switch 2: only where the process may create JIT memory
-#   if defined(__SWITCH2__)
-    if (config.JitEnable() && melonDS::ARMJIT_Global::Switch2JitAvailable()) {
-#   else
     if (config.JitEnable()) {
-#   endif
         args.JIT = {
             .MaxBlockSize = config.MaxBlockSize(),
             .LiteralOptimizations = config.LiteralOptimizations(),

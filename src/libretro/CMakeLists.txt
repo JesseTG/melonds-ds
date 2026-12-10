@@ -250,10 +250,9 @@ if (JIT_ENABLED IN_LIST MELONDS_CORE_INTERFACE_DEFINITIONS)
     # would let the two disagree and change melonDS::NDS's layout underneath us.
     target_compile_definitions(melondsds_libretro PUBLIC HAVE_JIT ENABLE_JIT)
 
-    if (NOT APPLE AND NOT NINTENDO_SWITCH2)
+    if (NOT APPLE)
         target_compile_definitions(melondsds_libretro PUBLIC HAVE_JIT_FASTMEM)
-        # melonDS doesn't support FastMem on macOS, nor on Switch 2
-        # (src/switch2/melonDS-jit.patch)
+        # melonDS doesn't support FastMem on macOS
     endif ()
 elseif (ENABLE_JIT)
     message(FATAL_ERROR "ENABLE_JIT is ON, but melonDS's `core` target was built without JIT_ENABLED.")
