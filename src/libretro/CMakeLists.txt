@@ -21,6 +21,8 @@ endif ()
 add_library(melondsds_libretro ${LIBRARY_TYPE}
     buffer.cpp
     buffer.hpp
+    camera.cpp
+    camera.hpp
     config/config.hpp
     config/config.cpp
     config/console.hpp

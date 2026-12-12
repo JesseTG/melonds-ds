@@ -292,6 +292,10 @@ std::optional<retro_microphone_interface> retro::get_microphone_interface() noex
     return micInterface;
 }
 
+bool retro::get_camera_interface(std::optional<retro_camera_callback> &camInterface) noexcept {
+    return environment(RETRO_ENVIRONMENT_GET_CAMERA_INTERFACE, &camInterface);
+}
+
 std::optional<bool> retro::is_fastforwarding() noexcept {
     bool fastforwarding = false;
     bool ok = environment(RETRO_ENVIRONMENT_GET_FASTFORWARDING, &fastforwarding);

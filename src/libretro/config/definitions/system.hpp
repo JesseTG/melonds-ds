@@ -35,6 +35,7 @@ namespace MelonDsDs::config::definitions {
         "DSi mode has some limits:\n"
         "\n"
         "- Native BIOS/firmware/NAND files must be provided, including for the regular DS.\n"
+        "  (The exception to this is homebrew ROMs, which do NOT require BIOS/firmware/NAND files.)\n"
         "- Some features (such as savestates) are not available in DSi mode.\n"
         "\n"
         "See the DSi-specific options in this category for more information. "
@@ -57,7 +58,7 @@ namespace MelonDsDs::config::definitions {
         nullptr,
         "Determines whether melonDS uses native BIOS/firmware dumps "
         "or its own built-in replacements. "
-        "Only applies to DS mode, as DSi mode always requires native BIOS and firmware dumps.\n"
+        "Only applies to DS mode and homebrew under DSi mode, as DSi retail carts always requires native BIOS and firmware dumps.\n"
         "\n"
         "Native mode uses BIOS and firmware files from a real DS. "
         "Place your dumps of these in the system directory or its \"melonDS DS\" subdirectory "

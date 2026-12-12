@@ -86,6 +86,7 @@ namespace MelonDsDs {
         CoreState& state
     );
 
+    static DSiArgs GetFreeBIOSDSiArgs(const CoreConfig& config, const retro::GameInfo* ndsInfo);
     static DSiArgs GetDSiArgs(const CoreConfig& config, const retro::GameInfo* ndsInfo);
     static void ApplyCommonArgs(const CoreConfig& config, melonDS::NDSArgs& args) noexcept;
     static unique_ptr<melonDS::NDSCart::CartCommon> LoadNdsCart(const CoreConfig& config, const retro::GameInfo& ndsInfo);
@@ -482,6 +483,38 @@ static MelonDsDs::NDSArgs MelonDsDs::GetNdsArgs(
     return ndsargs;
 }
 
+static MelonDsDs::DSiArgs MelonDsDs::GetFreeBIOSDSiArgs(const CoreConfig& config, const retro::GameInfo* ndsInfo) {
+
+    unique_ptr<melonDS::NDSCart::CartCommon> ndsCart = LoadNdsCart(config, *ndsInfo);
+    const NDSHeader &header = ndsCart->GetHeader();
+    if (!header.IsHomebrew()) {
+        // If this is an encrypted retail ROM but we aren't using the native BIOS...
+        throw commercial_dsi_rom_exception();
+    }
+
+    DSiArgs dsiargs {
+        .args = {
+            {
+                .ARM9BIOS = std::make_unique<melonDS::ARM9BIOSImage>(melonDS::FreeBIOSGetNtrArm9()),
+                .ARM7BIOS = std::make_unique<melonDS::ARM7BIOSImage>(melonDS::FreeBIOSGetNtrArm7()),
+                .Firmware = melonDS::Firmware(static_cast<int>(ConsoleType::DSi)),
+            },
+            .ARM9iBIOS = std::make_unique<melonDS::DSiBIOSImage>(melonDS::FreeBIOSGetTwlArm9()),
+            .ARM7iBIOS = std::make_unique<melonDS::DSiBIOSImage>(melonDS::FreeBIOSGetTwlArm7()),
+            .NANDImage = std::nullopt,
+            .DSiSDCard = LoadDSiSDCardImage(config),
+            // TODO: Expose melonDS's HLE implementation of the DSi's DSP as a core option
+            //  (see src/libretro/platform/aac.cpp for what that would entail).
+            .DSPHLE = false,
+        },
+        .ndsCart = std::move(ndsCart),
+    };
+
+    ApplyCommonArgs(config, dsiargs.args);
+
+    return dsiargs;
+}
+
 static MelonDsDs::DSiArgs MelonDsDs::GetDSiArgs(const CoreConfig& config, const retro::GameInfo* ndsInfo) {
     ZoneScopedN(TracyFunction);
     using namespace MelonDsDs::config::system;
@@ -491,11 +524,11 @@ static MelonDsDs::DSiArgs MelonDsDs::GetDSiArgs(const CoreConfig& config, const 
     const bool isAutoNand = (nandName == config::values::DSI_NAND_AUTO);
 
     if ((isAutoNand && config.DiscoveredDsiNandPaths().empty()) || (!isAutoNand && nandName == config::values::NOT_FOUND)) {
-        throw dsi_no_nand_found_exception();
+        return GetFreeBIOSDSiArgs(config, ndsInfo);
     }
 
     if (config.DsiFirmwarePath() == config::values::NOT_FOUND) {
-        throw dsi_no_firmware_found_exception();
+        return GetFreeBIOSDSiArgs(config, ndsInfo);
     }
 
     // DSi mode typically requires all native BIOS files.
@@ -515,22 +548,22 @@ static MelonDsDs::DSiArgs MelonDsDs::GetDSiArgs(const CoreConfig& config, const 
     //  or if we decide DSi-mode homebrew is worth supporting without dumps.
     unique_ptr<melonDS::DSiBIOSImage> arm7i = make_unique<melonDS::DSiBIOSImage>();
     if (!LoadBios(config.DsiBios7Path(), BiosType::Arm7i, *arm7i)) {
-        throw dsi_missing_bios_exception(BiosType::Arm7i, config.DsiBios7Path());
+        return GetFreeBIOSDSiArgs(config, ndsInfo);
     }
 
     unique_ptr<melonDS::DSiBIOSImage> arm9i = make_unique<melonDS::DSiBIOSImage>();
     if (!LoadBios(config.DsiBios9Path(), BiosType::Arm9i, *arm9i)) {
-        throw dsi_missing_bios_exception(BiosType::Arm9i, config.DsiBios9Path());
+        return GetFreeBIOSDSiArgs(config, ndsInfo);
     }
 
     unique_ptr<melonDS::ARM7BIOSImage> arm7 = make_unique<melonDS::ARM7BIOSImage>();
     if (!LoadBios(config.Bios7Path(), BiosType::Arm7, *arm7)) {
-        throw dsi_missing_bios_exception(BiosType::Arm7, config.Bios7Path());
+        return GetFreeBIOSDSiArgs(config, ndsInfo);
     }
 
     unique_ptr<melonDS::ARM9BIOSImage> arm9 = make_unique<melonDS::ARM9BIOSImage>();
     if (!LoadBios(config.Bios9Path(), BiosType::Arm9, *arm9)) {
-        throw dsi_missing_bios_exception(BiosType::Arm9, config.Bios9Path());
+        return GetFreeBIOSDSiArgs(config, ndsInfo);
     }
 
     optional<string> firmwarePath = retro::get_system_path(config.DsiFirmwarePath());
@@ -539,7 +572,7 @@ static MelonDsDs::DSiArgs MelonDsDs::GetDSiArgs(const CoreConfig& config, const 
 
     optional<Firmware> firmware = LoadFirmware(*firmwarePath);
     if (!firmware) {
-        throw firmware_missing_exception(config.DsiFirmwarePath());
+        return GetFreeBIOSDSiArgs(config, ndsInfo);
     }
 
     // melonDS declares FirmwareHeader::ConsoleType as a u8,
