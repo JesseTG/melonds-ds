@@ -129,6 +129,7 @@ retro_system_av_info MelonDsDs::CoreState::GetSystemAvInfo() const noexcept {
 void MelonDsDs::CoreState::UnloadGame() noexcept {
     // Just in case the frontend forgets to stop the rumbling
     _inputState.StopRumble();
+    _cameraState.Shutdown();
 
     if (!Console) {
         // The console object may be uninitialized
@@ -336,6 +337,7 @@ void MelonDsDs::CoreState::Reset() {
         UninstallDsiwareIfNeeded();
     }
 
+    _cameraState.Shutdown();
     Console = nullptr;
     melonDS::NDS::Current = nullptr;
     Console = CreateConsole(
@@ -348,6 +350,8 @@ void MelonDsDs::CoreState::Reset() {
     retro_assert(Console != nullptr);
     melonDS::NDS::Current = Console.get();
     RegisterMemoryMap(); // The old console's buffers went with it, so refresh the frontend's
+    if (Console->ConsoleType == static_cast<int>(ConsoleType::DSi))
+        _cameraState.Acquire();
     // TODO: Don't throw out the NDS object (unless changing console type), customize it instead
     if (!ndsSram.empty()) {
         Console->SetNDSSave(ndsSram.data(), ndsSram.size());
@@ -649,6 +653,8 @@ bool MelonDsDs::CoreState::LoadGame(unsigned type, std::span<const retro_game_in
     retro_assert(Console != nullptr);
     melonDS::NDS::Current = Console.get();
     RegisterMemoryMap();
+    if (Console->ConsoleType == static_cast<int>(ConsoleType::DSi))
+        _cameraState.Acquire();
 
     if (melonDS::NDSCart::CartCommon* cart = Console->GetNDSCart()) {
         // A title installed onto the NAND isn't inserted into the cart slot,

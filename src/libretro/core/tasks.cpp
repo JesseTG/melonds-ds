@@ -420,7 +420,7 @@ retro::task::TaskSpec MelonDsDs::CoreState::OnScreenDisplayTask() noexcept {
                     inserter,
                     "{}{}",
                     buf.size() == 0 ? "" : OSD_DELIMITER,
-                    (nds.NumFrames % 120 > 60) ? "●" : "○"
+                    (nds.NumFrames % 120 > 60) ? "■" : "□"
                 );
                 // Toggle between a filled circle and an empty one every second
                 // (kind of like a blinking "recording" light)

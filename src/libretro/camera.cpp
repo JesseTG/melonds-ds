@@ -132,18 +132,34 @@ bool MelonDsDs::CameraState::Acquire() noexcept {
 }
 
 void MelonDsDs::CameraState::Shutdown() noexcept {
+    if (!_interface.has_value() || !_hostRunning)
+        return;
+
     _interface->stop();
+    _selectedCamera = 0;
+    _hostRunning = false;
+    _hasFrame = false;
+    _interface = std::nullopt;
 }
 
 void MelonDsDs::CameraState::Start(int num) noexcept {
+    if (!_interface.has_value())
+        return;
+
     _selectedCamera |= (1 << num);
     _hostRunning = _interface->start();
 }
 
 void MelonDsDs::CameraState::Stop(int num) noexcept {
+    if (!_interface.has_value() || !_hostRunning)
+        return;
+
     _selectedCamera &= ~(1 << num);
-    _interface->stop();
-    _hostRunning = false;
+    if (!_selectedCamera) {
+        _interface->stop();
+        _hostRunning = false;
+        _hasFrame = false;
+    }
 }
 
 void MelonDsDs::CameraState::CaptureFrame(int num, uint32_t *frame, int width, int height, bool yuv) noexcept {
