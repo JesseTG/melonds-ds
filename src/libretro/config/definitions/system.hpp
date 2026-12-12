@@ -58,7 +58,10 @@ namespace MelonDsDs::config::definitions {
         nullptr,
         "Determines whether melonDS uses native BIOS/firmware dumps "
         "or its own built-in replacements. "
-        "Only applies to DS mode and homebrew under DSi mode, as DSi retail carts always requires native BIOS and firmware dumps.\n"
+        "Only applies to DS mode. "
+        "DSi mode ignores this option and uses native dumps whenever all of them are found. "
+        "If any is missing, homebrew falls back to melonDS's built-in BIOS and firmware, "
+        "while retail games won't start.\n"
         "\n"
         "Native mode uses BIOS and firmware files from a real DS. "
         "Place your dumps of these in the system directory or its \"melonDS DS\" subdirectory "

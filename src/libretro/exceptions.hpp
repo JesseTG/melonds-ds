@@ -81,11 +81,6 @@ namespace MelonDsDs
         encrypted_rom_exception() noexcept;
     };
 
-    class commercial_dsi_rom_exception : public bios_exception {
-    public:
-        commercial_dsi_rom_exception() noexcept;
-    };
-
     /// Thrown when the player forced a console mode
     /// that the loaded game can't run on.
     class wrong_console_mode_exception : public config_exception {

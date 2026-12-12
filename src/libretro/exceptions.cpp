@@ -81,14 +81,6 @@ MelonDsDs::encrypted_rom_exception::encrypted_rom_exception() noexcept : bios_ex
 ) {
 }
 
-MelonDsDs::commercial_dsi_rom_exception::commercial_dsi_rom_exception() noexcept : bios_exception(
-    "The loaded ROM is not homebrew and needs native DSi BIOS files, "
-    "but they're not loaded.",
-    "Ensure that you have the required files in your frontend's system folder. "
-    "Select Native in the BIOS/Firmware Mode core option, then restart the core."
-) {
-}
-
 
 MelonDsDs::wrong_console_mode_exception::wrong_console_mode_exception(MelonDsDs::ConsoleMode requested) noexcept
     : config_exception(
