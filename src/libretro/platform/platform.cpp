@@ -35,8 +35,6 @@
 #include "tracy.hpp"
 
 using namespace melonDS;
-constexpr unsigned DSI_CAMERA_WIDTH = 640;
-constexpr unsigned DSI_CAMERA_HEIGHT = 480;
 
 void Platform::SignalStop(Platform::StopReason reason, void* userdata) {
     retro::debug("Platform::SignalStop({})\n", reason);
@@ -97,15 +95,6 @@ void Platform::Sleep(u64 usecs) {
 void Platform::WriteDateTime(int year, int month, int day, int hour, int minute, int second, void* userdata) {
     ZoneScopedN(TracyFunction);
     retro::debug("Platform::WriteDateTime({}, {}, {}, {}, {}, {})", year, month, day, hour, minute, second);
-}
-
-void Platform::Camera_Start(int num, void* userdata) {
-}
-
-void Platform::Camera_Stop(int num, void* userdata) {
-}
-
-void Platform::Camera_CaptureFrame(int num, u32 *frame, int width, int height, bool yuv, void* userdata) {
 }
 
 /// TODO: Support the Guitar Grip (\c melonDS::GBAAddon_GuitarGrip).

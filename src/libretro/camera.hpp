@@ -18,12 +18,12 @@
 #define MELONDS_DS_CAMERA_HPP
 
 #include <cstdint>
+#include <libretro.h>
 #include <optional>
 #include <vector>
 
 #include "config/types.hpp"
 #include "environment.hpp"
-#include "libretro.hpp"
 
 namespace MelonDsDs {
     class InputState;
@@ -38,7 +38,7 @@ namespace MelonDsDs {
         void Stop(int num) noexcept;
         void CaptureFrame(int num, uint32_t* frame, int width, int height, bool yuv) noexcept;
 
-        void OnFrame(const uint32_t* buffer, unsigned width, unsigned height, size_t pitch) {};
+        void OnFrame(const uint32_t* buffer, unsigned width, unsigned height, size_t pitch) noexcept;
         void OnInitialized() noexcept;
         void OnDeinitialized() noexcept;
 
@@ -47,7 +47,7 @@ namespace MelonDsDs {
 
     private:
         std::optional<retro_camera_callback> _interface;
-        uint8_t _selectedCamera = 0; // 0 = outer, 1 = inner
+        uint8_t _selectedCamera = 0; // bit 0 = outer, bit 1 = inner
         bool _hostRunning = false;
         bool _hasFrame = false;
         std::vector<uint32_t> _staged;

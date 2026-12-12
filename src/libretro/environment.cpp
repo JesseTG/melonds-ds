@@ -292,7 +292,7 @@ std::optional<retro_microphone_interface> retro::get_microphone_interface() noex
     return micInterface;
 }
 
-bool retro::get_camera_interface(std::optional<retro_camera_callback> &camInterface) noexcept {
+bool retro::get_camera_interface(retro_camera_callback& camInterface) noexcept {
     return environment(RETRO_ENVIRONMENT_GET_CAMERA_INTERFACE, &camInterface);
 }
 

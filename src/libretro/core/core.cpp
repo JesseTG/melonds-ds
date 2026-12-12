@@ -174,7 +174,7 @@ void MelonDsDs::CoreState::UninstallDsiwareIfNeeded() noexcept {
     retro_assert(dynamic_cast<melonDS::DSi*>(Console.get()) != nullptr);
 
     melonDS::DSi& dsi = *static_cast<melonDS::DSi*>(Console.get());
-    retro_assert(dynamic_cast<melonDS::DSi_NAND::NANDImage&>(dsi.GetNAND()) != nullptr);
+    retro_assert(dynamic_cast<melonDS::DSi_NAND::NANDImage*>(dsi.SDMMC.GetNAND()) != nullptr);
 
     UninstallDsiware(dsi.GetNAND());
 }

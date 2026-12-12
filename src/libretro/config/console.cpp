@@ -485,34 +485,38 @@ static MelonDsDs::NDSArgs MelonDsDs::GetNdsArgs(
 
 static MelonDsDs::DSiArgs MelonDsDs::GetFreeBIOSDSiArgs(const CoreConfig& config, const retro::GameInfo* ndsInfo) {
 
-    unique_ptr<melonDS::NDSCart::CartCommon> ndsCart = LoadNdsCart(config, *ndsInfo);
-    const NDSHeader &header = ndsCart->GetHeader();
-    if (!header.IsHomebrew()) {
-        // If this is an encrypted retail ROM but we aren't using the native BIOS...
-        throw commercial_dsi_rom_exception();
-    }
+    if (ndsInfo) {
+        unique_ptr<melonDS::NDSCart::CartCommon> ndsCart = LoadNdsCart(config, *ndsInfo);
+        const NDSHeader &header = ndsCart->GetHeader();
+        if (!header.IsHomebrew()) {
+            // If this is not a homebrew rom but we aren't using the native BIOS...
+            throw commercial_dsi_rom_exception();
+        }
 
-    DSiArgs dsiargs {
-        .args = {
-            {
-                .ARM9BIOS = std::make_unique<melonDS::ARM9BIOSImage>(melonDS::FreeBIOSGetNtrArm9()),
-                .ARM7BIOS = std::make_unique<melonDS::ARM7BIOSImage>(melonDS::FreeBIOSGetNtrArm7()),
-                .Firmware = melonDS::Firmware(static_cast<int>(ConsoleType::DSi)),
+        DSiArgs dsiargs {
+            .args = {
+                {
+                    .ARM9BIOS = std::make_unique<melonDS::ARM9BIOSImage>(melonDS::FreeBIOSGetNtrArm9()),
+                    .ARM7BIOS = std::make_unique<melonDS::ARM7BIOSImage>(melonDS::FreeBIOSGetNtrArm7()),
+                    .Firmware = melonDS::Firmware(static_cast<int>(ConsoleType::DSi)),
+                },
+                .ARM9iBIOS = std::make_unique<melonDS::DSiBIOSImage>(melonDS::FreeBIOSGetTwlArm9()),
+                .ARM7iBIOS = std::make_unique<melonDS::DSiBIOSImage>(melonDS::FreeBIOSGetTwlArm7()),
+                .NANDImage = std::nullopt,
+                .DSiSDCard = LoadDSiSDCardImage(config),
+                // TODO: Expose melonDS's HLE implementation of the DSi's DSP as a core option
+                //  (see src/libretro/platform/aac.cpp for what that would entail).
+                .DSPHLE = false,
             },
-            .ARM9iBIOS = std::make_unique<melonDS::DSiBIOSImage>(melonDS::FreeBIOSGetTwlArm9()),
-            .ARM7iBIOS = std::make_unique<melonDS::DSiBIOSImage>(melonDS::FreeBIOSGetTwlArm7()),
-            .NANDImage = std::nullopt,
-            .DSiSDCard = LoadDSiSDCardImage(config),
-            // TODO: Expose melonDS's HLE implementation of the DSi's DSP as a core option
-            //  (see src/libretro/platform/aac.cpp for what that would entail).
-            .DSPHLE = false,
-        },
-        .ndsCart = std::move(ndsCart),
-    };
+            .ndsCart = std::move(ndsCart),
+        };
 
-    ApplyCommonArgs(config, dsiargs.args);
+        ApplyCommonArgs(config, dsiargs.args);
 
-    return dsiargs;
+        return dsiargs;
+    } else {
+        throw dsi_no_firmware_found_exception();
+    }
 }
 
 static MelonDsDs::DSiArgs MelonDsDs::GetDSiArgs(const CoreConfig& config, const retro::GameInfo* ndsInfo) {

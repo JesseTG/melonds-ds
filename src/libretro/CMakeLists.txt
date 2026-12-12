@@ -89,6 +89,7 @@ add_library(melondsds_libretro ${LIBRARY_TYPE}
     net/mp.cpp
     net/mp.hpp
     platform/aac.cpp
+    platform/camera.cpp
     platform/file.cpp
     platform/lan.cpp
     platform/mic.cpp
