@@ -26,6 +26,7 @@
 
 constexpr unsigned DSI_CAMERA_WIDTH = 640;
 constexpr unsigned DSI_CAMERA_HEIGHT = 480;
+constexpr unsigned START_RETRY_INTERVAL = 15;
 
 /// y1 | (u << 8) | (y2 << 16) | (v << 24)
 constexpr size_t DSI_CAMERA_WORDS = DSI_CAMERA_WIDTH * DSI_CAMERA_HEIGHT / 2;
@@ -132,10 +133,9 @@ bool MelonDsDs::CameraState::Acquire() noexcept {
 }
 
 void MelonDsDs::CameraState::Shutdown() noexcept {
-    if (!_interface.has_value() || !_hostRunning)
-        return;
-
-    _interface->stop();
+    
+    if (_interface.has_value() && _hostRunning)
+        _interface->stop();
     _selectedCamera = 0;
     _hostRunning = false;
     _hasFrame = false;
@@ -147,16 +147,21 @@ void MelonDsDs::CameraState::Start(int num) noexcept {
         return;
 
     _selectedCamera |= (1 << num);
+    if (_hostRunning)
+        return;
+
     _hostRunning = _interface->start();
+    _capturesUntilRetry = START_RETRY_INTERVAL;
+    if (!_hostRunning) {
+        retro::warn("Couldn't start the host camera; will retry");
+    }
 }
 
 void MelonDsDs::CameraState::Stop(int num) noexcept {
-    if (!_interface.has_value() || !_hostRunning)
-        return;
-
     _selectedCamera &= ~(1 << num);
     if (!_selectedCamera) {
-        _interface->stop();
+        if (_interface.has_value() && _hostRunning)
+            _interface->stop();
         _hostRunning = false;
         _hasFrame = false;
     }
@@ -164,6 +169,19 @@ void MelonDsDs::CameraState::Stop(int num) noexcept {
 
 void MelonDsDs::CameraState::CaptureFrame(int num, uint32_t *frame, int width, int height, bool yuv) noexcept {
     ZoneScopedN(TracyFunction);
+
+    if (_interface.has_value() && _selectedCamera && !_hostRunning) {
+        if (_capturesUntilRetry > 0) {
+            _capturesUntilRetry--;
+        }
+        else {
+            _hostRunning = _interface->start();
+            _capturesUntilRetry = START_RETRY_INTERVAL;
+            if (_hostRunning) {
+                retro::info("Started the host camera after retrying");
+            }
+        }
+    }
 
     if (!frame || width <= 0 || height <= 0)
         return;

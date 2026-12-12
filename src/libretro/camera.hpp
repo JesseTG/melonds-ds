@@ -51,6 +51,7 @@ namespace MelonDsDs {
         bool _hostRunning = false;
         bool _hasFrame = false;
         std::vector<uint32_t> _staged;
+        unsigned _capturesUntilRetry = 0;
     };
 }
 
