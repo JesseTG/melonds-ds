@@ -275,6 +275,11 @@ void MelonDsDs::CoreState::FlushFirmware(string_view firmwarePath, string_view w
         retro_assert(eapend == apstart);
 
         const u8* buffer = firmware.GetExtendedAccessPointPosition();
+        auto dir = retro::get_system_subdirectory();
+        if (!dir || !path_mkdir(dir->data())) {
+            retro::error("Failed to create directory for Wi-Fi settings at {}", wfcSettingsPath);
+            return;
+        }
         if (filestream_write_file(wfcSettingsPath.data(), buffer, expectedWfcSettingsSize)) {
             retro::debug("Flushed {}-byte WFC settings to \"{}\"", expectedWfcSettingsSize, wfcSettingsPath);
         }

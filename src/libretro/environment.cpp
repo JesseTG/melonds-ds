@@ -871,12 +871,6 @@ PUBLIC_SYMBOL void retro_set_environment(retro_environment_t cb) {
         }
 
         retro::info("Save directory: \"{}\"", _saveDir);
-        if (path_mkdir(_saveSubdir)) {
-            retro::info("melonDS DS save subdirectory: \"{}\"", _saveSubdir);
-        }
-        else {
-            retro::error("Failed to create melonDS DS save subdirectory at \"{}\"", _saveSubdir);
-        }
     }
 
     if (const char* system_dir = nullptr; environment(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY, &system_dir) && system_dir) {
@@ -896,12 +890,6 @@ PUBLIC_SYMBOL void retro_set_environment(retro_environment_t cb) {
         }
 
         retro::info("System directory: \"{}\"", _sysDir);
-        if (path_mkdir(_sysSubdir)) {
-            retro::info("melonDS DS system subdirectory: \"{}\"", _sysSubdir);
-        }
-        else {
-            retro::error("Failed to create melonDS DS system subdirectory at \"{}\"", _sysSubdir);
-        }
     }
 
     environment(RETRO_ENVIRONMENT_SET_SUBSYSTEM_INFO, (void*) MelonDsDs::subsystems);
