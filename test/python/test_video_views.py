@@ -56,6 +56,17 @@ STEREO = VideoViewsStatus.PRESENTS | VideoViewsStatus.STEREO
 #: What a frontend showing a headset answers.
 HEADSET = VideoViewsStatus.PRESENTS | VideoViewsStatus.STEREO | VideoViewsStatus.HMD
 
+#: The options that shape the core's own layouts,
+#: which do nothing while the frontend arranges the screens.
+OWN_LAYOUT_OPTIONS = (
+    "melonds_hybrid_ratio",
+    "melonds_hybrid_small_screen",
+    "melonds_opengl_filtering",
+    "melonds_screen_gap",
+    "melonds_secondary_screen_scale",
+    "melonds_secondary_screen_filtering",
+)
+
 
 class ViewsSession(Session):
     """
@@ -790,3 +801,73 @@ def test_rotated_touch_without_views_turns_around_frame(
         assert emulator.video.views is None
         assert emulator.video.rotation == Rotation.NINETY
         assert _touch_position(emulator) == (191, 48)
+
+
+# --------------------------------------------------------------------------- #
+# Core options
+# --------------------------------------------------------------------------- #
+
+
+@pytest.mark.nds_rom
+def test_stereo_views_hide_the_options_they_override(
+    views_session: ViewsSessionFactory, nds_rom: Path
+) -> None:
+    """The options that only shape the core's own layouts are hidden while they do nothing."""
+    options = {
+        "melonds_number_of_screen_layouts": "2",
+        "melonds_screen_layout1": "top-bottom",
+        "melonds_screen_layout2": "hybrid-top",
+    }
+
+    with views_session(nds_rom, view_status=FLAT, options=options) as emulator:
+        assert isinstance(emulator.video, VideoViewsDriver)
+        visibility = emulator.options.visibility
+
+        # In the frontend's 2D mode these decide whether the frontend arranges the screens at all
+        for _ in range(5):
+            emulator.run()
+
+        for key in OWN_LAYOUT_OPTIONS:
+            assert visibility[key], key
+
+        emulator.video.view_status = STEREO
+        emulator.run()
+
+        for key in OWN_LAYOUT_OPTIONS:
+            assert not visibility[key], key
+
+        # The layouts themselves still choose which screens are shown and in what order
+        assert visibility["melonds_number_of_screen_layouts"]
+        assert visibility["melonds_screen_layout1"]
+        assert visibility["melonds_frontend_layout"]
+
+        # Returning to 2D makes the options visible again, and a headset hides them again
+        emulator.video.view_status = FLAT
+        emulator.run()
+
+        for key in OWN_LAYOUT_OPTIONS:
+            assert visibility[key], key
+
+        emulator.video.view_status = HEADSET
+        emulator.run()
+
+        for key in OWN_LAYOUT_OPTIONS:
+            assert not visibility[key], key
+
+        # The frontend asks again after an option changes, before the core reads it
+        emulator.options.variables["melonds_frontend_layout"] = "disabled"
+
+        for key in OWN_LAYOUT_OPTIONS:
+            assert visibility[key], key
+
+        emulator.options.variables["melonds_frontend_layout"] = "auto"
+
+        for key in OWN_LAYOUT_OPTIONS:
+            assert not visibility[key], key
+
+    # Starting directly in STEREO hides the overridden options on load, before the first frame
+    with views_session(nds_rom, view_status=STEREO, options=options) as emulator:
+        visibility = emulator.options.visibility
+
+        for key in OWN_LAYOUT_OPTIONS:
+            assert not visibility[key], key
