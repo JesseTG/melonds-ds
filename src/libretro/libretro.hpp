@@ -43,6 +43,9 @@ namespace MelonDsDs {
     extern "C" void MpStarted(uint16_t client_id, retro_netpacket_send_t send_fn, retro_netpacket_poll_receive_t poll_receive_fn) noexcept;
     extern "C" void MpReceived(const void* buf, size_t len, uint16_t client_id) noexcept;
     extern "C" void MpStopped() noexcept;
+    extern "C" void CameraFrameRawFramebuffer(const uint32_t* buffer, unsigned width, unsigned height, size_t pitch) noexcept;
+    extern "C" void CameraInitialized() noexcept;
+    extern "C" void CameraDeinitialized() noexcept;
 }
 
 #endif //MELONDS_DS_LIBRETRO_HPP

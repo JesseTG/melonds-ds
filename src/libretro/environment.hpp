@@ -130,6 +130,7 @@ namespace retro {
     bool clear_fastforwarding_override() noexcept;
 
     std::optional<retro_microphone_interface> get_microphone_interface() noexcept;
+    bool get_camera_interface(retro_camera_callback& camInterface) noexcept;
     std::optional<bool> is_fastforwarding() noexcept;
     std::optional<retro_throttle_state> get_throttle_state() noexcept;
     std::optional<std::chrono::microseconds> last_frame_time() noexcept;

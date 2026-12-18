@@ -24,6 +24,7 @@
 
 #include <NDS.h>
 
+#include "../camera.hpp"
 #include "../config/config.hpp"
 #include "../config/visibility.hpp"
 #include "../message/error.hpp"
@@ -107,6 +108,7 @@ namespace MelonDsDs {
         [[nodiscard]] const InputState& GetInputState() const noexcept { return _inputState; }
         [[nodiscard]] InputState& GetInputState() noexcept { return _inputState; }
         [[nodiscard]] MicrophoneState& GetMicrophoneState() noexcept { return _micState; }
+        [[nodiscard]] CameraState& GetCameraState() noexcept { return _cameraState; }
         std::optional<RenderMode> GetRenderMode() const noexcept { return _renderState.GetRenderMode(); }
         const ScreenLayoutData& GetScreenLayoutData() const noexcept { return _screenLayout; }
     private:
@@ -181,6 +183,7 @@ namespace MelonDsDs {
         ScreenLayoutData _screenLayout {};
         InputState _inputState {};
         MicrophoneState _micState {};
+        CameraState _cameraState {};
         RenderStateWrapper _renderState {};
         MpState _mpState {};
         std::optional<retro::GameInfo> _ndsInfo = std::nullopt;

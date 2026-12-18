@@ -21,6 +21,7 @@
 #include "PlatformOGLPrivate.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
@@ -342,6 +343,18 @@ extern "C" void MelonDsDs::MpReceived(const void* buf, size_t len, uint16_t clie
 
 extern "C" void MelonDsDs::MpStopped() noexcept {
     MelonDsDs::Core.MpStopped();
+}
+
+extern "C" void MelonDsDs::CameraFrameRawFramebuffer(const uint32_t *buffer, unsigned int width, unsigned int height, size_t pitch) noexcept {
+    MelonDsDs::Core.GetCameraState().OnFrame(buffer, width, height, pitch);
+}
+
+extern "C" void MelonDsDs::CameraInitialized() noexcept {
+    MelonDsDs::Core.GetCameraState().OnInitialized();
+}
+
+extern "C" void MelonDsDs::CameraDeinitialized() noexcept {
+    MelonDsDs::Core.GetCameraState().OnDeinitialized();
 }
 
 int DeconstructPacket(u8 *data, u64 *timestamp, const std::optional<MelonDsDs::Packet> &o_p) {

@@ -21,6 +21,8 @@ endif ()
 add_library(melondsds_libretro ${LIBRARY_TYPE}
     buffer.cpp
     buffer.hpp
+    camera.cpp
+    camera.hpp
     config/config.hpp
     config/config.cpp
     config/console.hpp
@@ -87,6 +89,7 @@ add_library(melondsds_libretro ${LIBRARY_TYPE}
     net/mp.cpp
     net/mp.hpp
     platform/aac.cpp
+    platform/camera.cpp
     platform/file.cpp
     platform/lan.cpp
     platform/mic.cpp
