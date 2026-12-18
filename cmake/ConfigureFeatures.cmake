@@ -3,7 +3,14 @@
 
 
 
-option(ENABLE_DYNAMIC "Build with dynamic library support, if supported by the target." ON)
+# Switch 2 (libounce) builds a shared object but has no dlopen (so no libpcap
+# either, which direct-mode networking loads)
+if (NINTENDO_SWITCH2)
+    set(DEFAULT_ENABLE_DYNAMIC OFF)
+else ()
+    set(DEFAULT_ENABLE_DYNAMIC ON)
+endif ()
+option(ENABLE_DYNAMIC "Build with dynamic library support, if supported by the target." ${DEFAULT_ENABLE_DYNAMIC})
 option(ENABLE_EGL "Build with EGL support, if supported by the target." OFF)
 option(ENABLE_NETWORKING "Build with networking support, if supported by the target." ON)
 option(ENABLE_SCCACHE "Build with sccache instead of ccache, if available." OFF)

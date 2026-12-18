@@ -19,6 +19,7 @@
 #include "PlatformOGLPrivate.h"
 #endif
 
+#include <Net_PCap.h> // PCAP_IF_*, formatted without direct mode too
 #ifdef HAVE_NETWORKING_DIRECT_MODE
 #include "net/pcap.hpp"
 #endif
@@ -97,6 +98,8 @@ auto fmt::formatter<MelonDsDs::FormattedPCapFlags>::format(MelonDsDs::FormattedP
         flagNames.emplace_back("Running");
     }
 
+    // libpcap 1.9 flags, not in every pcap.h (Switch 2 finds an older one)
+#ifdef PCAP_IF_WIRELESS
     if (flags & PCAP_IF_WIRELESS) {
         flagNames.emplace_back("Wireless");
     }
@@ -115,6 +118,7 @@ auto fmt::formatter<MelonDsDs::FormattedPCapFlags>::format(MelonDsDs::FormattedP
         flagNames.emplace_back("ConnectionStatusNotApplicable");
         break;
     }
+#endif
 
     return formatter<decltype(flagNames)>::format(flagNames, ctx);
 }
