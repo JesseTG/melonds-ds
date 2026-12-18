@@ -47,8 +47,8 @@ message(STATUS "GIT_BRANCH: ${GIT_BRANCH}")
 
 option(TRACY_ENABLE "Build with Tracy support." OFF)
 
-if (IOS)
-    message(STATUS "JIT is disabled by default in iOS builds.")
+if (IOS OR NINTENDO_SWITCH2)
+    message(STATUS "JIT is disabled by default in iOS and Switch 2 builds.")
     set(DEFAULT_ENABLE_JIT OFF)
 else()
     set(DEFAULT_ENABLE_JIT ON)
@@ -60,7 +60,7 @@ option(ENABLE_JIT "Enable JIT support. Not supported on all platforms." ${DEFAUL
 # Defining ENABLE_JIT_ISSET makes cmake_dependent_option honor our value verbatim.
 set(ENABLE_JIT_ISSET "${ENABLE_JIT}")
 
-if (ANDROID OR IOS)
+if (ANDROID OR IOS OR NINTENDO_SWITCH2)
     message(STATUS "OpenGL is disabled by default on this platform.")
     set(DEFAULT_ENABLE_OPENGL OFF)
 else ()

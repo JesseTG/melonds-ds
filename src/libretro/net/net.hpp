@@ -19,9 +19,8 @@
 #include <memory>
 #include <optional>
 
-#ifdef HAVE_NETWORKING_DIRECT_MODE
+// AdapterData, used without direct mode too
 #include <Net_PCap.h>
-#endif
 
 #include "Net.h"
 #include "config/types.hpp"
