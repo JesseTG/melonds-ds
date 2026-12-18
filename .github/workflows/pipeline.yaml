@@ -146,7 +146,11 @@ jobs:
       - name: Install Dependencies (macOS)
         if: ${{ runner.os == 'macOS' }}
         shell: bash
-        run: brew install pkg-config cmake ninja ccache
+        # Install only what the image lacks. Upgrading on Intel compiles from source.
+        run: |
+          for formula in pkgconf cmake ninja; do
+            brew list --versions "$formula" > /dev/null || brew install "$formula"
+          done
 
         # Skip this step on act due to https://github.com/nektos/act/issues/1849
         # cache-apt-pkgs-action has no restore-only mode, so untrusted runs fall through
@@ -169,6 +173,8 @@ jobs:
           key: ${{ inputs.archive-name }}-${{ inputs.cmake-config }}
           variant: ${{ runner.os == 'Windows' && 'sccache' || 'ccache' }} # Equivalent to (runner.os == 'Windows') ? 'sccache' : 'ccache'
           # Using sccache on Windows due to https://github.com/hendrikmuhs/ccache-action/issues/112
+          # Homebrew has no Intel bottles, so "binary" downloads upstream's ccache.
+          install: ${{ runner.os == 'macOS' && runner.arch == 'X64' && 'binary' || 'detect' }}
           verbose: 2
           evict-old-files: job
           save: ${{ env.CAN_WRITE_CACHE }}
