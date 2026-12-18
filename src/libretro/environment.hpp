@@ -24,7 +24,6 @@
 #include <glm/ext/vector_int2_sized.hpp>
 #undef isnan
 #include <fmt/format.h>
-#include "libretro_views.h"
 #include "std/chrono.hpp"
 #include "std/span.hpp"
 

@@ -22,8 +22,6 @@ target_sources(libretro-common PRIVATE
     ${libretro-common_SOURCE_DIR}/file/config_file_userdata.c
     ${libretro-common_SOURCE_DIR}/file/file_path.c
     ${libretro-common_SOURCE_DIR}/file/file_path_io.c
-    ${libretro-common_SOURCE_DIR}/file/nbio/nbio_intf.c
-    ${libretro-common_SOURCE_DIR}/file/nbio/nbio_stdio.c
     ${libretro-common_SOURCE_DIR}/file/retro_dirent.c
     ${libretro-common_SOURCE_DIR}/formats/bmp/rbmp_encode.c
     ${libretro-common_SOURCE_DIR}/formats/image_texture.c
@@ -59,6 +57,7 @@ target_sources(libretro-common PRIVATE
     ${libretro-common_SOURCE_DIR}/streams/trans_stream.c
     ${libretro-common_SOURCE_DIR}/streams/trans_stream_deflate.c
     ${libretro-common_SOURCE_DIR}/streams/trans_stream_pipe.c
+    ${libretro-common_SOURCE_DIR}/string/rstrtod.c
     ${libretro-common_SOURCE_DIR}/string/stdstring.c
     ${libretro-common_SOURCE_DIR}/time/rtime.c
     ${libretro-common_SOURCE_DIR}/utils/md5.c
@@ -127,6 +126,7 @@ endif ()
 
 if (HAVE_THREADS)
     target_sources(libretro-common PRIVATE
+        ${libretro-common_SOURCE_DIR}/rthreads/retro_eventcount.c
         ${libretro-common_SOURCE_DIR}/rthreads/rthreads.c
         )
 endif ()

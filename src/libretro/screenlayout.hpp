@@ -34,7 +34,6 @@
 #include "config/constants.hpp"
 #include "environment.hpp"
 #include "input/input.hpp"
-#include "libretro_views.h"
 #include "buffer.hpp"
 #include "retro/scaler.hpp"
 
